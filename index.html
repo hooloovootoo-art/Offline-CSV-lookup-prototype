@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DOPL Offline License Lookup</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>DOPL Offline License Lookup</h1>
+    <p>License Search Prototype</p>
+
+    <form id="searchForm">
+        <input id="licenseSearch" type="text" placeholder="Enter Name Or License Number">
+        <button type="submit">Search</button>
+    </form>
+    <p id="lastUpdated"></p>
+    <div id="searchResults"></div>
+
+    <script src="database.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
