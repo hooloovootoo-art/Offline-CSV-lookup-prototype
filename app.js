@@ -1,9 +1,18 @@
 const searchForm = document.getElementById("searchForm");
 const searchInput = document.getElementById("licenseSearch");
-const dataUpdated = "2026-11-15";
+const lastUpdatedElement = document.getElementById("lastUpdated");
 
-const lastUpdated = document.getElementById("lastUpdated");
-lastUpdated.textContent = "Data last updated: " + dataUpdated;
+getLastUpdated(function(timestamp) {
+    if (timestamp) {
+        const date = new Date(timestamp);
+
+        lastUpdatedElement.textContent =
+            "Data last updated: " + date.toLocaleString();
+    } else {
+        lastUpdatedElement.textContent =
+            "Data last updated: Not yet updated";
+    }
+});
 
 const searchResults = document.getElementById("searchResults");
 
@@ -19,7 +28,12 @@ searchForm.addEventListener("submit", function(event) {
 
     const searchText = normalizeName(searchInput.value);
 
-    getLicenses(function(storedLicenses) {
+  getLicenses(function (storedLicenses) {
+    if (storedLicenses.length === 0) {
+      searchResults.innerHTML =
+          '<p class="database-warning">No license data available. Connect to the internet and update the database.</p>';
+        return;
+    }
         const matches = storedLicenses.filter(function(license) {
             return (
                 normalizeName(license.name).includes(searchText) ||
@@ -61,4 +75,56 @@ searchForm.addEventListener("submit", function(event) {
             searchResults.appendChild(result);
         });
     });
+});
+
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./service-worker.js")
+        .then(function() {
+            console.log("Service worker registered.");
+        })
+        .catch(function(error) {
+            console.error("Service worker error:", error);
+        });
+}
+const updateButton = document.getElementById("updateDatabase");
+const updateStatus = document.getElementById("updateStatus");
+function showUpdateStatus(message, isError) {
+    updateStatus.textContent = message;
+    updateStatus.classList.toggle("database-warning", isError);
+}
+updateButton.addEventListener("click", function() {
+    updateButton.disabled = true;
+    updateStatus.textContent = "Downloading license records...";
+
+    fetch("./sample-licenses.json", { cache: "no-store" })
+        .then(function(response) {
+            if (!response.ok) {
+                throw new Error("Download failed: " + response.status);
+            }
+
+            return response.json();
+        })
+        .then(function(licenses) {
+            replaceLicenses(licenses, function(success, result) {
+                updateButton.disabled = false;
+
+                if (success) {
+                    updateStatus.textContent = "Database updated successfully.";
+
+                    document.getElementById("lastUpdated").textContent =
+                        "Data last updated: " +
+                        new Date(result).toLocaleString();
+                } else {
+                    updateStatus.textContent = result;
+                }
+            });
+        })
+        .catch(function(error) {
+            console.error("Database update error:", error);
+            updateButton.disabled = false;
+            showUpdateStatus(
+                "Update failed. Existing license records were preserved.",
+                true
+            );
+        });
 });
