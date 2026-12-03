@@ -11,7 +11,8 @@
     <p>CSV Search Prototype</p>
 
     <form id="searchForm">
-        <input id="licenseSearch" type="text" aria-label="Name, DBA or license number" placeholder="Name, DBA or license number">
+        <input id="licenseSearch" type="text" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-label="Name, DBA or license number" placeholder="Name, DBA or license number">
+        <button id="clearSearch" type="button" aria-label="Clear search">×</button>
         <button type="submit">Search</button>
     </form>
     <p id="lastUpdated"></p>
@@ -24,6 +25,7 @@
     <div id="searchResults"></div>
 
     <script src="csv-parser.js"></script>
+    <script src="database.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

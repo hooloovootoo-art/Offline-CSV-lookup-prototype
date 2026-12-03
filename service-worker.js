@@ -1,11 +1,12 @@
 
-const CACHE_NAME = "dopl-csv-v2";
+const CACHE_NAME = "dopl-csv-v4";
 
 // Files required to launch the application without internet.
 const FILES_TO_CACHE = [
     "./",
     "./index.html",
     "./app.js",
+    "./database.js",
     "./csv-parser.js",
     "./styles.css"
 ];
@@ -14,7 +15,7 @@ const FILES_TO_CACHE = [
 self.addEventListener("install", function(event) {
     event.waitUntil(
         caches.open(CACHE_NAME).then(function(cache) {
-            return cache.addAll(FILES_TO_CACHE);
+            return cache.addAll(FILES_TO_CACHE.map(path => new Request(path, {cache: "reload"})));
         })
     );
 });
