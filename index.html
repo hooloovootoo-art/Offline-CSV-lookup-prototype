@@ -8,20 +8,22 @@
 </head>
 <body>
     <h1>DOPL Offline License Lookup</h1>
-    <p>License Search Prototype</p>
+    <p>CSV Search Prototype</p>
 
     <form id="searchForm">
-        <input id="licenseSearch" type="text" placeholder="Enter Name Or License Number">
+        <input id="licenseSearch" type="text" aria-label="Name, DBA or license number" placeholder="Name, DBA or license number">
         <button type="submit">Search</button>
     </form>
     <p id="lastUpdated"></p>
     <button id="updateDatabase" type="button">
-        Update Database
+        Load License Report
     </button>
+    <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
     <p id="updateStatus" role="status"></p>
+    <p id="searchTiming" role="status"></p>
     <div id="searchResults"></div>
 
-    <script src="database.js"></script>
+    <script src="csv-parser.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

@@ -1,130 +1,70 @@
-const searchForm = document.getElementById("searchForm");
-const searchInput = document.getElementById("licenseSearch");
-const lastUpdatedElement = document.getElementById("lastUpdated");
-
-getLastUpdated(function(timestamp) {
-    if (timestamp) {
-        const date = new Date(timestamp);
-
-        lastUpdatedElement.textContent =
-            "Data last updated: " + date.toLocaleString();
-    } else {
-        lastUpdatedElement.textContent =
-            "Data last updated: Not yet updated";
-    }
-});
-
-const searchResults = document.getElementById("searchResults");
-
-function normalizeName(name) {
-    return name
-        .toLowerCase()
-        .replace(/&/g, "and")
-        .replace(/[^a-z0-9]/g, "");
+"use strict";
+const searchForm = document.getElementById('searchForm');
+const searchInput = document.getElementById('licenseSearch');
+const searchResults = document.getElementById('searchResults');
+const lastUpdated = document.getElementById('lastUpdated');
+const updateButton = document.getElementById('updateDatabase');
+const updateStatus = document.getElementById('updateStatus');
+const csvFile = document.getElementById('csvFile');
+const searchTiming = document.getElementById('searchTiming');
+let records = [];
+lastUpdated.textContent = 'No report loaded. Select a saved CSV.';
+function message(element, text, error = false, success = false) {
+    element.textContent = text;
+    element.classList.toggle('database-warning', error);
+    element.classList.toggle('update-success', success);
 }
-
-searchForm.addEventListener("submit", function(event) {
-    event.preventDefault();
-
-    const searchText = normalizeName(searchInput.value);
-
-  getLicenses(function (storedLicenses) {
-    if (storedLicenses.length === 0) {
-      searchResults.innerHTML =
-          '<p class="database-warning">No license data available. Connect to the internet and update the database.</p>';
-        return;
-    }
-        const matches = storedLicenses.filter(function(license) {
-            return (
-                normalizeName(license.name).includes(searchText) ||
-                (license.licenseNumber || "").toLowerCase().includes(
-                    searchInput.value.toLowerCase().trim()
-                )
-            );
-        });
-
-        searchResults.innerHTML = "";
-
-        if (matches.length === 0) {
-            searchResults.textContent = "No matching licenses found.";
-            return;
-        }
-
-        matches.forEach(function(license) {
-            const result = document.createElement("div");
-
-            const name = document.createElement("h3");
-            name.textContent = license.name;
-
-            const number = document.createElement("p");
-            number.textContent = "License: " + license.licenseNumber;
-
-            const profession = document.createElement("p");
-            profession.textContent = "Profession: " + license.profession;
-
-            const status = document.createElement("p");
-            status.textContent = "Status: " + license.status;
-
-            if (license.status === "Active") {
-                status.classList.add("status-active");
-            } else if (license.status === "Expired") {
-                status.classList.add("status-expired");
-            }
-
-            result.append(name, number, profession, status);
-            searchResults.appendChild(result);
-        });
-    });
-});
-
-if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./service-worker.js")
-        .then(function() {
-            console.log("Service worker registered.");
-        })
-        .catch(function(error) {
-            console.error("Service worker error:", error);
-        });
-}
-const updateButton = document.getElementById("updateDatabase");
-const updateStatus = document.getElementById("updateStatus");
-function showUpdateStatus(message, isError) {
-    updateStatus.textContent = message;
-    updateStatus.classList.toggle("database-warning", isError);
-}
-updateButton.addEventListener("click", function() {
+updateButton.addEventListener('click', () => csvFile.click());
+csvFile.addEventListener('change', async () => {
+    const file = csvFile.files[0];
+    if (!file) return;
     updateButton.disabled = true;
-    updateStatus.textContent = "Downloading license records...";
-
-    fetch("./sample-licenses.json", { cache: "no-store" })
-        .then(function(response) {
-            if (!response.ok) {
-                throw new Error("Download failed: " + response.status);
-            }
-
-            return response.json();
-        })
-        .then(function(licenses) {
-            replaceLicenses(licenses, function(success, result) {
-                updateButton.disabled = false;
-
-                if (success) {
-                    updateStatus.textContent = "Database updated successfully.";
-
-                    document.getElementById("lastUpdated").textContent =
-                        "Data last updated: " +
-                        new Date(result).toLocaleString();
-                } else {
-                    updateStatus.textContent = result;
-                }
-            });
-        })
-        .catch(function(error) {
-            console.error("Database update error:", error);
-            updateButton.disabled = false;
-            showUpdateStatus(
-                "Update failed. Existing license records were preserved.",
-                true
-            );
-        });
+    message(updateStatus, 'Loading license report...');
+    const start = performance.now();
+    try {
+        const report = readLicenseReport(await file.text());
+        records = report.records;
+        lastUpdated.textContent = 'Report dated: ' + report.reportDate;
+        searchResults.textContent = '';
+        searchResults.classList.remove('database-warning');
+        searchTiming.textContent = '';
+        message(updateStatus, records.length.toLocaleString() + ' records loaded in ' + ((performance.now()-start)/1000).toFixed(2) + ' seconds.', false, true);
+    } catch (error) {
+        message(updateStatus, 'Load failed: ' + error.message + (records.length ? ' Previous report retained.' : ''), true);
+    } finally {
+        csvFile.value = '';
+        updateButton.disabled = false;
+    }
 });
+searchForm.addEventListener('submit', event => {
+    event.preventDefault();
+    searchTiming.textContent = '';
+    const query = normalizeName(searchInput.value.trim());
+    if (!query) { message(searchResults, 'Please enter a name or license number.'); return; }
+    if (!records.length) { message(searchResults, 'No license data available. Load a saved CSV report.', true); return; }
+    const start = performance.now();
+    const matches = records.filter(r => r.nameKey.includes(query) || r.dbaKey.includes(query) || r.numberKey.includes(query));
+    message(searchResults, '');
+    const fragment = document.createDocumentFragment();
+    // Limit DOM work for very broad searches, while reporting total matches.
+    for (const r of matches.slice(0,100)) {
+        const result = document.createElement('div');
+        function add(tag, text, cls) {
+            const el = document.createElement(tag); el.textContent = text;
+            if (cls) el.classList.add(cls); result.appendChild(el);
+        }
+        add('h3', r.name);
+        if (r.dba) add('p', 'DBA: ' + r.dba);
+        add('p', 'License: ' + r.licenseNumber);
+        add('p', 'Profession: ' + r.profession);
+        if (r.classification) add('p', 'Classification: ' + r.classification);
+        add('p', 'Status: ' + r.status, r.status.toLowerCase() === 'active' ? 'status-active' : 'status-expired');
+        fragment.appendChild(result);
+    }
+    searchResults.appendChild(fragment);
+    if (!matches.length) searchResults.textContent = 'No matching licenses found in the loaded report.';
+    searchTiming.textContent = matches.length.toLocaleString() + ' matches — ' + (performance.now()-start).toFixed(1) + ' ms' + (matches.length > 100 ? '. Showing first 100; refine your search.' : '');
+});
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./service-worker.js').catch(error => console.error('Service worker error:', error));
+}
